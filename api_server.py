@@ -20,6 +20,7 @@ import ai_guard
 import meta_bot
 import promptpay
 import blog
+import learn
 
 app  = Flask(__name__)
 CORS(app)
@@ -3013,6 +3014,7 @@ def sitemap():
     if HOME_MODE != "botkit":
         urls.append(("/botkit", SITE_UPDATED))
     urls += blog.sitemap_urls()
+    urls += learn.sitemap_urls()
     items = "".join(
         f"<url><loc>{BASE_URL}{u}</loc><lastmod>{lastmod}</lastmod>"
         f"<changefreq>weekly</changefreq>"
@@ -5009,6 +5011,8 @@ def _botkit_html(path: str) -> str:
 # ส่วนบทความ /blog /about /contact /ads.txt (24 ต.ค. 2026) — โค้ดอยู่ใน blog.py
 blog.init(app, base_url=BASE_URL, head_extra=_gtag_snippet, track=_track_visit,
           hub_is_home=(HOME_MODE != "botkit"))
+# หมวดบทเรียน "เรียน AI" /learn (2 ธ.ค. 2026) — โค้ดอยู่ใน learn.py
+learn.init(app, track=_track_visit)
 
 
 if __name__ == "__main__":

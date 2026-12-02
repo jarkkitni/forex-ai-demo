@@ -245,7 +245,7 @@ footer.site a:hover{color:#F0A00F}
 
 
 def _nav(active: str = "") -> str:
-    items = [("/", "หน้าแรก", "home"), ("/blog", "บทความ", "blog"),
+    items = [("/", "หน้าแรก", "home"), ("/blog", "บทความ", "blog"), ("/learn", "เรียน AI", "learn"),
              ("/#tools", "เครื่องมือฟรี", "tools"), ("/botkit", "บริการ", "svc"),
              ("/about", "เกี่ยวกับเรา", "about"), ("/contact", "ติดต่อ", "contact")]
     on = ' class="on"'
@@ -257,7 +257,7 @@ def _nav(active: str = "") -> str:
 def site_header_html(active: str = "svc") -> str:
     """แถบเมนูบนสุดแบบแยกสไตล์ (คลาส bkh-*) — แปะบนหน้าขาย /botkit และหน้า landing บริการ
     ให้คนที่กด "บริการ" จากหน้าบทความกลับไปหน้าแรก/บทความได้ ไม่ใช้คลาสร่วมกับ CSS ของหน้านั้นเลย"""
-    items = [("/", "หน้าแรก", "home"), ("/blog", "บทความ", "blog"),
+    items = [("/", "หน้าแรก", "home"), ("/blog", "บทความ", "blog"), ("/learn", "เรียน AI", "learn"),
              ("/#tools", "เครื่องมือฟรี", "tools"), ("/botkit", "บริการ", "svc"),
              ("/about", "เกี่ยวกับเรา", "about"), ("/contact", "ติดต่อ", "contact")]
     links = "".join(
@@ -280,7 +280,7 @@ def site_footer_html() -> str:
     """footer มาตรฐาน — ลิงก์นโยบายครบทุกหน้า (AdSense/Google ตรวจตรงนี้)"""
     return f"""<footer class="site"><div class="in">
 <b style="color:#c9d5ea">{SITE_NAME}</b> — {SITE_TAGLINE}<br>
-<a href="/blog">บทความ</a> · <a href="/about">เกี่ยวกับเรา</a> · <a href="/contact">ติดต่อเรา</a> ·
+<a href="/blog">บทความ</a> · <a href="/learn">เรียน AI (สำหรับนักเรียนและครู)</a> · <a href="/about">เกี่ยวกับเรา</a> · <a href="/contact">ติดต่อเรา</a> ·
 <a href="/privacy">นโยบายความเป็นส่วนตัว</a> · <a href="/terms">ข้อกำหนดการใช้งาน</a> · <a href="/botkit">บริการรับทำบอท</a><br>
 <span style="opacity:.8">ทะเบียนพาณิชย์เลขที่ 1509900302285 · ชื่อที่ใช้ในการประกอบพาณิชยกิจ: บอทคิท (BOTKIT)</span><br>
 <span style="opacity:.6">LINE เป็นเครื่องหมายการค้าของ LY Corporation · Facebook/Instagram เป็นเครื่องหมายการค้าของ Meta Platforms, Inc. — เว็บนี้ไม่ได้เป็นส่วนหนึ่งของบริษัทดังกล่าว</span>
@@ -347,6 +347,8 @@ def hub_page() -> str:
 <p>บทความภาษาไทยเรื่อง LINE Bot, แชทบอท Facebook, n8n, การใช้ AI ทำงาน และการดูแลระบบ —
 เขียนจากโปรเจกต์ที่รันจริงกับร้านค้าจริง รวมถึงจุดที่เคยพังและวิธีแก้</p></section>
 <div class="chips">{chips}</div>
+<a class="tool" href="/learn" style="display:block;margin-top:21px;border-color:var(--ac2)"><b>🎓 ใหม่: เรียนใช้ AI อย่างรู้เท่าทัน</b>
+<span>บทเรียนฟรีสำหรับนักเรียน ม.4–6 นักศึกษา และครู — ใช้ ChatGPT, Gemini, Claude, Copilot ให้ได้ประโยชน์ ตรวจคำตอบเป็น และซื่อสัตย์ พร้อมแผนการสอนและใบงาน</span></a>
 <h2 class="sec">บทความล่าสุด</h2>
 <div class="grid">{cards}</div>
 <h2 class="sec" id="tools">🧰 เครื่องมือฟรี</h2>
