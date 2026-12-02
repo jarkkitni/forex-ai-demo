@@ -3006,9 +3006,9 @@ def sitemap():
     # /demo/* เป็นหน้าเดโม (noindex) — ไม่ใส่ใน sitemap กัน thin/duplicate
     # /chatmaker/ ถอดออก 15 พ.ย. 2026 — เป็นหน้าเครื่องมือเต็มจอ ข้อความน้อย (thin) ยังเปิด/ลิงก์ได้ตามเดิม
     # /privacy /terms ใส่เพิ่ม 15 พ.ย. 2026 — หน้านโยบายที่ AdSense ตรวจ
-    urls = [("/", SITE_UPDATED), ("/privacy", SITE_UPDATED), ("/terms", SITE_UPDATED)] + [
-        (f"/{k}", v.get("updated", SITE_UPDATED)) for k, v in SEO_PAGES.items()
-    ]
+    # หน้า SEO_PAGES (landing บริการ 9 หน้า) ถอดออก 2 ธ.ค. 2026 — AdSense ปฏิเสธรอบ 2 "เนื้อหาคุณค่าต่ำ"
+    # หน้าเหล่านี้สั้น เนื้อหาคล้ายกัน และเน้นขาย → ตั้ง noindex แล้ว (ดู _noindex_non_core) ยังเปิดได้ตามเดิม
+    urls = [("/", SITE_UPDATED), ("/privacy", SITE_UPDATED), ("/terms", SITE_UPDATED)]
     # ส่วนบทความ (24 ต.ค. 2026) — /botkit เข้า sitemap เฉพาะตอนที่มันเป็นหน้าจริง (HOME_MODE=blog)
     if HOME_MODE != "botkit":
         urls.append(("/botkit", SITE_UPDATED))
@@ -3046,20 +3046,22 @@ def _stamp_source(resp):
 # ---- noindex หน้าที่ไม่ใช่เนื้อหาหลักของเว็บ (26 พ.ย. 2026 — AdSense ปฏิเสธ "เนื้อหาคุณค่าต่ำ") ----
 # AdSense/Google ประเมินทั้งโดเมน: แอปไพ่ทาโรต์ เกม ร้านเดโม หน้าเสนองานลูกค้ารายเดียว = เนื้อหาบาง/นอกเรื่อง
 # หน้าเหล่านี้ยังเปิดและส่งลิงก์ให้ลูกค้าได้ตามเดิม แค่ไม่ให้ Google เก็บเข้าดัชนี
-# เนื้อหาหลักที่ต้อง index: / /blog* /about /contact /privacy /terms /botkit และหน้า SEO_PAGES
+# เนื้อหาหลักที่ต้อง index: / /blog* /about /contact /privacy /terms /botkit (SEO_PAGES เป็น noindex แล้ว)
 _NOINDEX_PREFIXES = (
     "/tarot", "/fourcrowns", "/routewise", "/moto", "/carrent", "/digishop", "/giftshop",
     "/chatmaker", "/pitch/", "/posttoday", "/portfolio", "/opennest", "/beauty",
     "/demo/", "/preview/", "/shop-admin/", "/chatapp", "/chat-demo", "/monitor",
-    "/hunter", "/morning-brief", "/data-deletion",
+    "/hunter", "/morning-brief", "/data-deletion", "/shop",
 )
+# landing บริการ (SEO_PAGES) — noindex ตั้งแต่ 2 ธ.ค. 2026 ให้บทความเป็นเนื้อหาหลักของโดเมน
+_NOINDEX_EXACT = {f"/{k}" for k in SEO_PAGES}
 
 
 @app.after_request
 def _noindex_non_core(resp):
     try:
         p = request.path
-        if p.startswith(_NOINDEX_PREFIXES) and "X-Robots-Tag" not in resp.headers:
+        if (p.startswith(_NOINDEX_PREFIXES) or p.rstrip("/") in _NOINDEX_EXACT) and "X-Robots-Tag" not in resp.headers:
             resp.headers["X-Robots-Tag"] = "noindex, follow"
     except Exception:
         pass
