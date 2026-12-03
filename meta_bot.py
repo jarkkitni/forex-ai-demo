@@ -1035,7 +1035,40 @@ def generate_reply(client, cfg: dict, sender_id: str, user_text: str,
     return reply, promo_choices
 
 
-def send_message(page_token: str, recipient_id: str, text: str, quick_replies: list = None) -> tuple:
+# ---- แอดมินตอบเอง = บอทหยุดตอบลูกค้าคนนั้นชั่วคราว (3 ธ.ค. 2026) ----
+# เคสจริง Lullabell: แอดมินพิมพ์ตอบลูกค้าใน Business Suite แล้วบอทยังตอบแทรกต่อ ลูกค้างง
+# วิธีแยก "บอทส่ง" กับ "คนพิมพ์": ทุกข้อความที่บอทส่งผ่าน Send API แนบ metadata=BOT_METADATA
+# Meta ส่ง echo กลับมาพร้อม metadata เดิม — echo ที่ไม่มี metadata นี้ = คนพิมพ์จาก Inbox/แอป Meta
+# เก็บในหน่วยความจำ (รีสตาร์ทแล้วหาย = บอทกลับมาตอบ ซึ่งปลอดภัยกว่าค้างเงียบตลอดไป)
+BOT_METADATA = "tlb_bot"
+_ADMIN_PAUSE_DEFAULT_H = 12
+_admin_pause: dict = {}        # (slug, psid) -> unix ts ที่บอทจะกลับมาตอบได้
+
+
+def _pause_hours(cfg: dict) -> float:
+    try:
+        return float((cfg or {}).get("admin_pause_hours", _ADMIN_PAUSE_DEFAULT_H))
+    except Exception:
+        return _ADMIN_PAUSE_DEFAULT_H
+
+
+def pause_for_admin(slug: str, psid: str, hours: float = _ADMIN_PAUSE_DEFAULT_H) -> None:
+    if slug and psid and hours > 0:
+        _admin_pause[(slug, psid)] = time.time() + hours * 3600
+        _pop_pending((slug, psid))   # ทิ้งคำตอบที่บอทกำลังรอส่ง (debounce) ของลูกค้าคนนี้
+        print(f"[meta_bot] admin took over slug={slug} psid=…{psid[-4:]} pause {hours}h", flush=True)
+
+
+def is_paused_for_admin(slug: str, psid: str) -> bool:
+    until = _admin_pause.get((slug, psid), 0)
+    if until and until > time.time():
+        return True
+    _admin_pause.pop((slug, psid), None)
+    return False
+
+
+def send_message(page_token: str, recipient_id: str, text: str, quick_replies: list = None,
+                 metadata: str = BOT_METADATA) -> tuple:
     """ส่งข้อความกลับผ่าน Meta Send API (ใช้ได้ทั้ง FB + IG ที่ผูกเพจ)
     quick_replies (ถ้าใส่) = ปุ่มลัดแนบท้ายข้อความ กดแทนพิมพ์ได้ (สูงสุด 13 ปุ่มตามสเปก Meta)"""
     if not page_token:
@@ -1048,6 +1081,8 @@ def send_message(page_token: str, recipient_id: str, text: str, quick_replies: l
     message = {"text": text[:990]}
     if quick_replies:
         message["quick_replies"] = quick_replies
+    if metadata:
+        message["metadata"] = metadata
     try:
         r = requests.post(
             url,
@@ -1084,7 +1119,8 @@ def send_image_message(page_token: str, recipient_id: str, image_url: str = "", 
                     "attachment": {
                         "type": "image",
                         "payload": payload,
-                    }
+                    },
+                    "metadata": BOT_METADATA,
                 },
             },
             timeout=15,
@@ -1404,6 +1440,8 @@ def _reply_one(ctx, user_text, effective_payload=""):
     """ตอบลูกค้า 1 ครั้ง (ย้ายมาจากลูปใน handle() เดิม) — user_text อาจเป็นหลายข้อความที่รวมแล้ว"""
     client, cfg, sender = ctx["client"], ctx["cfg"], ctx["sender"]
     page_token, slug, platform = ctx["page_token"], ctx["slug"], ctx["platform"]
+    if is_paused_for_admin(slug, sender):   # แอดมินเข้ามาตอบระหว่างบอทรอ debounce
+        return
     is_ig, notify_fn, line_user_id = ctx["is_ig"], ctx["notify_fn"], ctx["line_user_id"]
     # เลือกชุดปุ่มลัดให้ตรงภาษาที่ลูกค้าใช้ล่าสุด (ไทย/อังกฤษ) — ปุ่มเลือกโปร dynamic มาก่อนเสมอถ้ามี
     default_qr = QUICK_REPLIES if _is_thai(user_text) else QUICK_REPLIES_EN
@@ -1507,6 +1545,21 @@ def handle(data: dict, client, page_token: str, slug: str = "lullabell",
             sender = ev.get("sender", {}).get("id", "")
             msg = ev.get("message", {})
             postback = ev.get("postback", {})
+            # echo ที่ไม่ใช่ของบอท = แอดมินพิมพ์ตอบเอง → หยุดบอทกับลูกค้าคนนี้ (ดู pause_for_admin)
+            if msg.get("is_echo"):
+                customer = ev.get("recipient", {}).get("id", "")
+                if customer and msg.get("metadata") != BOT_METADATA \
+                        and not _already_processed("echo:" + msg.get("mid", "")):
+                    pause_for_admin(slug, customer, _pause_hours(cfg))
+                    if msg.get("text"):
+                        inbox_log(slug, customer, "agent", msg["text"].strip(), platform)
+                result["skipped"] += 1
+                continue
+            if sender and is_paused_for_admin(slug, sender):
+                if msg.get("text") and not _already_processed(msg.get("mid", "")):
+                    inbox_log(slug, sender, "in", msg["text"].strip(), platform)
+                result["skipped"] += 1
+                continue
             # postback มาจากปุ่ม Ice Breaker ตอนเปิดแชทครั้งแรก (ไม่มี msg.text แนบมาด้วย ต้อง map เอง)
             # ส่วนปุ่ม Quick Reply (Ice Breaker หรือปุ่มเลือกโปรแบบ dynamic) Meta จะแนบ msg.text
             # เป็นชื่อปุ่มที่กดมาให้อยู่แล้วเสมอ ไม่ต้อง map — ใช้ msg.text ตรงๆ ได้เลย

@@ -1475,6 +1475,7 @@ def shop_admin_inbox_reply(slug):
         return jsonify({"success": False, "error": f"Meta Send API error ({status})",
                         "detail": str(resp)[:200]}), 502
     meta_bot.inbox_log(slug, psid, "agent", text)
+    meta_bot.pause_for_admin(slug, psid, meta_bot._pause_hours(cfg))   # แอดมินตอบเอง → บอทหยุดตอบคนนี้
     return jsonify({"success": True})
 
 
